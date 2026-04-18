@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Palletize — Container Loading Optimizer</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --orange: #E8611A;
+    --orange-light: #F97316;
+    --orange-bg: #FFF4EE;
+    --bg: #F4F4F5;
+    --surface: #FFFFFF;
+    --surface2: #F0F0F1;
+    --surface3: #E4E4E7;
+    --border: #D4D4D8;
+    --text: #18181B;
+    --text2: #52525B;
+    --text3: #A1A1AA;
+    --green: #22C55E;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+  }
+
+  /* ── Header ─────────────────────────────── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .logo-icon {
+    width: 40px; height: 40px;
+    background: var(--orange-bg);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .logo-text h1 { font-size: 18px; font-weight: 700; color: var(--text); }
+  .logo-text p  { font-size: 12px; color: var(--text2); font-weight: 400; }
+
+  /* ── Stat Cards Row ──────────────────────── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    padding: 16px 20px 0;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    box-shadow: var(--shadow);
+  }
+  .stat-label { font-size: 12px; color: var(--text2); font-weight: 500; margin-bottom: 8px; }
+  .stat-value-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .stat-pct { color: var(--orange); font-weight: 700; font-size: 15px; }
+  .progress-bar {
+    height: 6px; background: var(--surface3);
+    border-radius: 99px; overflow: hidden; margin-bottom: 6px;
+  }
+  .progress-fill { height: 100%; background: var(--surface3); border-radius: 99px; transition: width 0.4s; }
+  .stat-sub { font-size: 11px; color: var(--text3); font-family: 'JetBrains Mono', monospace; }
+
+  .stat-icon { font-size: 22px; color: var(--orange); }
+  .stat-big { font-size: 22px; font-weight: 700; color: var(--text); }
+  .stat-desc { font-size: 11px; color: var(--text3); margin-top: 4px; }
+
+  /* ── Main Layout ─────────────────────────── */
+  .main-layout {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 12px;
+    padding: 12px 20px 20px;
+    min-height: calc(100vh - 70px - 84px);
+  }
+
+  /* ── Left Panel ──────────────────────────── */
+  .left-panel { display: flex; flex-direction: column; gap: 12px; }
+
+  .panel-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    box-shadow: var(--shadow);
+  }
+
+  .panel-title {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 15px; font-weight: 700; color: var(--orange);
+    margin-bottom: 16px;
+  }
+  .panel-title span { font-size: 18px; }
+
+  .dim-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    margin-bottom: 12px;
+  }
+  .dim-item label { font-size: 11px; color: var(--text2); font-weight: 500; display: block; margin-bottom: 4px; }
+  .dim-item input {
+    width: 100%; padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 14px; font-family: 'JetBrains Mono', monospace;
+    background: var(--surface2);
+    color: var(--text);
+    font-weight: 500;
+  }
+  .dim-item input:focus { outline: 2px solid var(--orange); outline-offset: -1px; }
+
+  .preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .preset-btn {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    font-size: 12px; font-weight: 500;
+    cursor: pointer; color: var(--text2);
+    transition: all 0.15s;
+  }
+  .preset-btn:hover { border-color: var(--orange); color: var(--orange); background: var(--orange-bg); }
+
+  .total-vol {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface2);
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    margin-top: 4px;
+  }
+  .total-vol-label { font-size: 13px; color: var(--text2); font-weight: 500; }
+  .total-vol-val { font-size: 15px; font-weight: 700; color: var(--orange); font-family: 'JetBrains Mono', monospace; }
+
+  /* Cargo Section */
+  .cargo-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+  .cargo-tab {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    font-size: 12px; font-weight: 500;
+    cursor: pointer; color: var(--text2);
+    transition: all 0.15s;
+  }
+  .cargo-tab:hover { border-color: var(--orange); color: var(--orange); }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+
+  .form-group label { font-size: 11px; color: var(--text2); font-weight: 500; display: block; margin-bottom: 4px; }
+  .form-group input {
+    width: 100%; padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 13px; font-family: 'JetBrains Mono', monospace;
+    background: var(--surface2); color: var(--text);
+  }
+  .form-group input::placeholder { color: var(--text3); font-family: 'DM Sans', sans-serif; }
+  .form-group input:focus { outline: 2px solid var(--orange); outline-offset: -1px; }
+
+  .full-input {
+    width: 100%; padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 13px; background: var(--surface2); color: var(--text);
+    margin-bottom: 10px;
+  }
+  .full-input::placeholder { color: var(--text3); }
+  .full-input:focus { outline: 2px solid var(--orange); outline-offset: -1px; }
+
+  /* Stacking Mode */
+  .stack-label { font-size: 12px; color: var(--text2); font-weight: 500; margin-bottom: 8px; }
+  .stack-modes { display: flex; gap: 6px; margin-bottom: 14px; }
+  .stack-mode {
+    flex: 1; padding: 10px 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    text-align: center; cursor: pointer;
+    transition: all 0.15s; font-size: 11px;
+  }
+  .stack-mode .icon { font-size: 20px; margin-bottom: 4px; color: var(--text2); }
+  .stack-mode .name { font-weight: 600; font-size: 12px; color: var(--text); }
+  .stack-mode .desc { color: var(--text3); font-size: 10px; }
+  .stack-mode.active { border-color: var(--orange); background: var(--orange-bg); }
+  .stack-mode.active .icon { color: var(--orange); }
+  .stack-mode.active .name { color: var(--orange); }
+
+  .add-cargo-btn {
+    width: 100%; padding: 12px;
+    background: var(--orange);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 14px; font-weight: 600;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    transition: background 0.15s;
+  }
+  .add-cargo-btn:hover { background: #c9531b; }
+
+  .no-cargo {
+    text-align: center; color: var(--text3);
+    font-size: 13px; padding: 20px 0;
+  }
+
+  /* ── Right Panel ─────────────────────────── */
+  .right-panel { display: flex; flex-direction: column; gap: 12px; }
+
+  /* Container Loading View */
+  .view-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .view-header { padding: 14px 18px; border-bottom: 1px solid var(--border); }
+  .view-title {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 15px; font-weight: 700; color: var(--orange);
+  }
+
+  .mini-stats {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    border-bottom: 1px solid var(--border);
+  }
+  .mini-stat {
+    padding: 12px 16px; text-align: center;
+    border-right: 1px solid var(--border);
+  }
+  .mini-stat:last-child { border-right: none; }
+  .mini-stat-label { font-size: 11px; color: var(--text2); margin-bottom: 4px; }
+  .mini-stat-val { font-size: 15px; font-weight: 700; color: var(--orange); font-family: 'JetBrains Mono', monospace; }
+  .mini-stat-val.dark { color: var(--text); }
+
+  .floor-vol-row {
+    display: grid; grid-template-columns: 1fr 1fr;
+    border-bottom: 1px solid var(--border);
+  }
+  .floor-vol-item {
+    padding: 14px 18px;
+    border-right: 1px solid var(--border);
+  }
+  .floor-vol-item:last-child { border-right: none; }
+  .fv-label { font-size: 11px; color: var(--text2); margin-bottom: 4px; display: flex; align-items: center; gap: 4px; }
+  .fv-val { font-size: 18px; font-weight: 700; color: var(--text); font-family: 'JetBrains Mono', monospace; }
+
+  /* View Tabs */
+  .view-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .view-tab {
+    flex: 1; padding: 10px;
+    border: none; background: transparent;
+    font-size: 12px; font-weight: 500; color: var(--text2);
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+  }
+  .view-tab.active { background: var(--surface); color: var(--text); border-bottom-color: var(--orange); }
+  .view-tab:hover:not(.active) { color: var(--text); }
+
+  /* 3D Canvas */
+  .canvas-area {
+    height: 260px;
+    background: #F9F9FA;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .canvas-hint { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--text3); white-space: nowrap; }
+  .container-label { position: absolute; top: 10px; right: 14px; font-size: 11px; color: var(--text3); font-family: 'JetBrains Mono', monospace; }
+
+  /* 3D box drawing */
+  .container-3d { position: relative; width: 220px; height: 160px; }
+  .container-3d svg { width: 100%; height: 100%; }
+
+  /* Legend */
+  .legend-bar {
+    padding: 12px 18px;
+    background: var(--surface2);
+    border-top: 1px solid var(--border);
+    display: flex; align-items: center; gap: 20px;
+    font-size: 11px; color: var(--text2);
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 12px; height: 12px; border-radius: 2px; border: 1px solid var(--border); }
+
+  /* ── Loading Table ───────────────────────── */
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .table-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .table-title {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 15px; font-weight: 700; color: var(--orange);
+  }
+  .load-sample-btn {
+    padding: 7px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    font-size: 12px; font-weight: 500;
+    cursor: pointer; color: var(--text2);
+    display: flex; align-items: center; gap: 5px;
+    transition: all 0.15s;
+  }
+  .load-sample-btn:hover { border-color: var(--orange); color: var(--orange); background: var(--orange-bg); }
+
+  .table-stats {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    border-bottom: 1px solid var(--border);
+  }
+  .ts-item {
+    padding: 10px 16px; text-align: center;
+    border-right: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .ts-item:last-child { border-right: none; background: var(--orange-bg); }
+  .ts-label { font-size: 10px; color: var(--text2); margin-bottom: 2px; font-weight: 500; }
+  .ts-val { font-size: 13px; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+  .ts-val.orange { color: var(--orange); }
+
+  .section-header {
+    padding: 10px 16px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    font-size: 12px; font-weight: 600; color: var(--text2);
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    padding: 10px 14px;
+    text-align: left; font-size: 11px; font-weight: 600;
+    color: var(--text2); background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 10px 14px;
+    font-size: 12px; color: var(--text2);
+    border-bottom: 1px solid var(--border);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .empty-row td { text-align: center; font-family: 'DM Sans', sans-serif; color: var(--text3); padding: 24px; }
+
+  .quick-add-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    font-size: 12px; font-weight: 600; color: var(--text2);
+  }
+  .add-row-btn {
+    padding: 5px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface); font-size: 11px;
+    cursor: pointer; color: var(--text2);
+    display: flex; align-items: center; gap: 4px;
+    transition: all 0.15s;
+  }
+  .add-row-btn:hover { border-color: var(--orange); color: var(--orange); }
+
+  .quick-add-empty { padding: 18px; text-align: center; color: var(--text3); font-size: 12px; }
+
+  /* Usage bar */
+  .usage-row {
+    padding: 14px 18px;
+    border-top: 1px solid var(--border);
+  }
+  .usage-label-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--text2); margin-bottom: 6px; }
+  .usage-val { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text3); }
+  .usage-bar { height: 8px; background: var(--surface3); border-radius: 99px; overflow: hidden; }
+  .usage-fill { height: 100%; background: var(--surface3); border-radius: 99px; width: 0%; }
+
+  /* Footer */
+  footer {
+    text-align: center; padding: 12px;
+    font-size: 12px; color: var(--text3);
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo-icon">📦</div>
+  <div class="logo-text">
+    <h1>Palletize</h1>
+    <p>Container Loading Optimizer</p>
+  </div>
+</header>
+
+<!-- Stats Row -->
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-label">Volume Used</div>
+    <div class="stat-value-row">
+      <span></span><span class="stat-pct">0.0%</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" style="width:0%"></div></div>
+    <div class="stat-sub">75.72 m³ remaining</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Floor Used</div>
+    <div class="stat-value-row">
+      <span></span><span class="stat-pct">0.0%</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" style="width:0%"></div></div>
+    <div class="stat-sub">28.15 m² remaining</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Items Placed</div>
+    <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
+      <span class="stat-icon">📦</span>
+      <span class="stat-big">0 / 0</span>
+    </div>
+    <div class="stat-desc">0 items stacked</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Total Weight</div>
+    <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
+      <span class="stat-icon">⚖️</span>
+      <span class="stat-big">0 kg</span>
+    </div>
+    <div class="stat-desc">Gross cargo payload</div>
+  </div>
+</div>
+
+<!-- Main Layout -->
+<div class="main-layout">
+
+  <!-- Left Panel -->
+  <div class="left-panel">
+
+    <!-- Container Dimensions -->
+    <div class="panel-card">
+      <div class="panel-title"><span>📦</span> Container Dimensions</div>
+      <div class="dim-grid">
+        <div class="dim-item">
+          <label>Length (cm)</label>
+          <input type="number" value="1203"/>
+        </div>
+        <div class="dim-item">
+          <label>Width (cm)</label>
+          <input type="number" value="234"/>
+        </div>
+        <div class="dim-item">
+          <label>Height (cm)</label>
+          <input type="number" value="269"/>
+        </div>
+      </div>
+      <div class="preset-row">
+        <button class="preset-btn">20ft Standard</button>
+        <button class="preset-btn">40ft Standard</button>
+        <button class="preset-btn">40ft High Cube</button>
+        <button class="preset-btn">45ft High Cube</button>
+      </div>
+      <div class="total-vol">
+        <span class="total-vol-label">Total Volume</span>
+        <span class="total-vol-val">75.72 m³</span>
+      </div>
+    </div>
+
+    <!-- Cargo List -->
+    <div class="panel-card">
+      <div class="panel-title"><span>📋</span> Cargo List</div>
+      <div class="cargo-tabs">
+        <button class="cargo-tab">EUR Pallet</button>
+        <button class="cargo-tab">US Pallet</button>
+        <button class="cargo-tab">Half Pallet</button>
+      </div>
+
+      <label style="font-size:11px;color:var(--text2);font-weight:500;display:block;margin-bottom:4px">Cargo Name</label>
+      <input class="full-input" type="text" placeholder="e.g. Standard Pallet"/>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>L (cm)</label>
+          <input type="number" value="120"/>
+        </div>
+        <div class="form-group">
+          <label>W (cm)</label>
+          <input type="number" value="80"/>
+        </div>
+        <div class="form-group">
+          <label>H (cm)</label>
+          <input type="number" value="150"/>
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label>Weight (kg)</label>
+          <input type="number" value="500"/>
+        </div>
+        <div class="form-group">
+          <label>Quantity</label>
+          <input type="number" value="1"/>
+        </div>
+      </div>
+
+      <div class="stack-label">Stacking Mode</div>
+      <div class="stack-modes">
+        <div class="stack-mode">
+          <div class="icon">🚫</div>
+          <div class="name">No Stack</div>
+          <div class="desc">Floor only</div>
+        </div>
+        <div class="stack-mode active">
+          <div class="icon">📐</div>
+          <div class="name">Auto Stack</div>
+          <div class="desc">Auto placement</div>
+        </div>
+        <div class="stack-mode">
+          <div class="icon">✋</div>
+          <div class="name">Manual Stack</div>
+          <div class="desc">You decide</div>
+        </div>
+      </div>
+
+      <button class="add-cargo-btn">＋ Add Cargo</button>
+
+      <div class="no-cargo" style="margin-top:14px">No cargo added yet.</div>
+    </div>
+
+  </div>
+
+  <!-- Right Panel -->
+  <div class="right-panel">
+
+    <!-- Container Loading View -->
+    <div class="view-card">
+      <div class="view-header">
+        <div class="view-title"><span>🗂️</span> Container Loading View</div>
+      </div>
+
+      <div class="mini-stats">
+        <div class="mini-stat">
+          <div class="mini-stat-label">Volume Used</div>
+          <div class="mini-stat-val">0.0%</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-label">Floor Used</div>
+          <div class="mini-stat-val dark">0.0%</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-label">Ground / Stacked</div>
+          <div class="mini-stat-val dark">0 / 0</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-label">Placed / Total</div>
+          <div class="mini-stat-val">0/0</div>
+        </div>
+      </div>
+
+      <div class="floor-vol-row">
+        <div class="floor-vol-item">
+          <div class="fv-label">🏗️ Available Floor</div>
+          <div class="fv-val">303.0 sq ft</div>
+        </div>
+        <div class="floor-vol-item">
+          <div class="fv-label">📦 Available Volume</div>
+          <div class="fv-val">2674.2 cu ft</div>
+        </div>
+      </div>
+
+      <div class="view-tabs">
+        <button class="view-tab active">🎲 3D</button>
+        <button class="view-tab">⊞ Top</button>
+        <button class="view-tab">👁 Side</button>
+        <button class="view-tab">🗂 Front</button>
+        <button class="view-tab">📄 Text</button>
+      </div>
+
+      <div class="canvas-area">
+        <div class="container-label">Container: 1203×234×269cm</div>
+        <!-- Simple wireframe 3D container -->
+        <div class="container-3d">
+          <svg viewBox="0 0 240 170" xmlns="http://www.w3.org/2000/svg">
+            <!-- Back face -->
+            <polygon points="60,20 200,20 200,130 60,130" fill="#EEF2F7" stroke="#99AABB" stroke-width="1.2"/>
+            <!-- Top face -->
+            <polygon points="20,50 60,20 200,20 160,50" fill="#D8E4F0" stroke="#99AABB" stroke-width="1.2"/>
+            <!-- Left face -->
+            <polygon points="20,50 60,20 60,130 20,160" fill="#C8D8EC" stroke="#99AABB" stroke-width="1.2"/>
+            <!-- Front face -->
+            <polygon points="20,160 160,160 200,130 60,130" fill="#EEF2F7" stroke="#99AABB" stroke-width="1.2"/>
+            <!-- Right face -->
+            <polygon points="160,50 200,20 200,130 160,160" fill="#D0DCE8" stroke="#99AABB" stroke-width="1.2"/>
+            <!-- Bottom face -->
+            <polygon points="20,160 160,160 160,50 20,50" fill="#E4EEF8" stroke="#99AABB" stroke-width="1.2" opacity="0.4"/>
+            <!-- Width label -->
+            <line x1="60" y1="10" x2="200" y2="10" stroke="#7899BB" stroke-width="1" stroke-dasharray="3,3"/>
+            <text x="130" y="8" text-anchor="middle" font-size="9" fill="#7899BB" font-family="JetBrains Mono, monospace">W: 234cm</text>
+          </svg>
+        </div>
+        <div class="canvas-hint">🔄 Drag to rotate • Scroll to zoom • Right-click to pan</div>
+      </div>
+
+      <div class="legend-bar">
+        <span style="font-weight:600;color:var(--text2)">Legend:</span>
+        <div class="legend-item"><div class="legend-dot" style="background:#5B9BD5"></div> Stacked pallet (1 icon)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#FFC080"></div> Empty space (orange)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#80CC80"></div> Available height (green, Side/Front view)</div>
+      </div>
+    </div>
+
+    <!-- Loading Table -->
+    <div class="table-card">
+      <div class="table-header">
+        <div class="table-title">🗃️ Loading Table</div>
+        <button class="load-sample-btn">⬆ Load Sample (40' HC)</button>
+      </div>
+
+      <div class="table-stats">
+        <div class="ts-item">
+          <div class="ts-label">Container</div>
+          <div class="ts-val">1203×234×269</div>
+        </div>
+        <div class="ts-item">
+          <div class="ts-label">Length Used</div>
+          <div class="ts-val orange">0 / 1205 cm</div>
+        </div>
+        <div class="ts-item">
+          <div class="ts-label">Remaining</div>
+          <div class="ts-val">1203 cm</div>
+        </div>
+        <div class="ts-item">
+          <div class="ts-label">Utilization</div>
+          <div class="ts-val orange">0.0%</div>
+        </div>
+      </div>
+
+      <div class="section-header">📋 Pallet Loading Sequence</div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Pos (cm)</th>
+            <th>Part No.</th>
+            <th>L</th>
+            <th>W</th>
+            <th>H</th>
+            <th>Placed L</th>
+            <th>Placed W</th>
+            <th>Rotated</th>
+            <th>Rem. Width</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="empty-row">
+            <td colspan="11">No pallets added. Use the form above or add rows below.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="quick-add-header">
+        <span>⊕ Quick Add Pallets</span>
+        <button class="add-row-btn">＋ Add Row</button>
+      </div>
+      <div class="quick-add-empty">Click "Add Row" to quickly add pallets in table format</div>
+
+      <div class="usage-row">
+        <div class="usage-label-row">
+          <span style="font-weight:500">Container Length Usage</span>
+          <span class="usage-val">0 / 1203 cm</span>
+        </div>
+        <div class="usage-bar"><div class="usage-fill"></div></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Footer -->
+<footer>
+  <span>📦</span>
+  <span>Palletize — Smart Container Loading</span>
+</footer>
+
+<script>
+  // Preset buttons
+  const presets = {
+    '20ft Standard': { l: 590, w: 234, h: 239, vol: '32.32' },
+    '40ft Standard': { l: 1203, w: 234, h: 239, vol: '67.39' },
+    '40ft High Cube': { l: 1203, w: 234, h: 269, vol: '75.72' },
+    '45ft High Cube': { l: 1360, w: 234, h: 269, vol: '85.59' }
+  };
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = presets[btn.textContent.trim()];
+      if (!p) return;
+      const inputs = document.querySelectorAll('.dim-item input');
+      inputs[0].value = p.l; inputs[1].value = p.w; inputs[2].value = p.h;
+      document.querySelector('.total-vol-val').textContent = p.vol + ' m³';
+      document.querySelector('.stat-sub').textContent = p.vol + ' m³ remaining';
+    });
+  });
+
+  // View tabs
+  document.querySelectorAll('.view-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.view-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+    });
+  });
+
+  // Stack mode
+  document.querySelectorAll('.stack-mode').forEach(m => {
+    m.addEventListener('click', () => {
+      document.querySelectorAll('.stack-mode').forEach(x => x.classList.remove('active'));
+      m.classList.add('active');
+    });
+  });
+
+  // Cargo tab
+  document.querySelectorAll('.cargo-tab').forEach(t => {
+    t.addEventListener('click', () => {
+      document.querySelectorAll('.cargo-tab').forEach(x => x.style.borderColor = '');
+      t.style.borderColor = 'var(--orange)';
+      t.style.color = 'var(--orange)';
+    });
+  });
+</script>
+</body>
+</html>
